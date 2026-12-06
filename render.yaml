@@ -1,11 +1,12 @@
 services:
   - type: web
-    name: suno-studio
-    env: docker
+    name: nostamelo-suno-studio
+    runtime: docker
     plan: free
-    dockerfilePath: Dockerfile
+    dockerfilePath: ./Dockerfile.render
+    healthCheckPath: /healthz
     envVars:
-      - key: STUDIO_NO_BROWSER
-        value: "1"
-      - key: HOST
-        value: 0.0.0.0
+      - key: STUDIO_USER
+        value: studio
+      - key: STUDIO_PASSWORD
+        generateValue: true

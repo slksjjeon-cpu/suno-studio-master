@@ -1,0 +1,15 @@
+**
+!Dockerfile.render
+!requirements.txt
+!app.py
+!render_entrypoint.py
+!version.json
+!core/
+!core/*.py
+!static/
+!static/**
+!samples/
+!samples/*.py
+!data/
+!data/hum_presets.json
+!data/presets.json

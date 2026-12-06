@@ -1,0 +1,26 @@
+FROM python:3.11-slim
+
+ENV PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    HOME=/home/user
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg libsndfile1 \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --create-home --uid 1000 user
+
+WORKDIR /home/user/app
+RUN chown user:user /home/user/app
+COPY requirements.txt .
+RUN pip install -r requirements.txt
+
+COPY --chown=user:user app.py render_entrypoint.py version.json ./
+COPY --chown=user:user core/ ./core/
+COPY --chown=user:user static/ ./static/
+COPY --chown=user:user samples/ ./samples/
+COPY --chown=user:user data/hum_presets.json data/presets.json ./data-seed/
+RUN install -d -o user -g user data uploads outputs
+
+USER user
+EXPOSE 10000
+CMD ["python", "render_entrypoint.py"]
