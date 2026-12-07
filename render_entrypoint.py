@@ -93,6 +93,10 @@ def main():
         if not target.exists():
             shutil.copyfile(seed, target)
 
+    oauth_file = Path("/etc/secrets/client_secret.json")
+    if oauth_file.is_file():
+        os.environ.setdefault("STUDIO_YOUTUBE_OAUTH_FILE", str(oauth_file))
+
     from app import app
 
     os.environ.pop("OAUTHLIB_INSECURE_TRANSPORT", None)

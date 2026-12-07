@@ -102,19 +102,33 @@ def get_youtube_service():
         raise RuntimeError("유튜브 계정이 인증되지 않았습니다. 먼저 계정을 연결해주세요.")
     return googleapiclient.discovery.build("youtube", "v3", credentials=creds)
 
+def _oauth_file() -> Path:
+    managed_file = os.environ.get("STUDIO_YOUTUBE_OAUTH_FILE")
+    return Path(managed_file) if managed_file else DATA_DIR / "client_secret.json"
+
+
+def has_oauth_credentials() -> bool:
+    if _oauth_file().is_file():
+        return True
+    if os.environ.get("STUDIO_YOUTUBE_OAUTH_FILE"):
+        return False
+    cfg = get_youtube_config()
+    return bool(cfg.get("client_id") and cfg.get("client_secret"))
+
+
 def get_oauth_flow(redirect_uri: str) -> Flow:
     cfg = get_youtube_config()
     client_id = cfg.get("client_id", "").strip()
     client_secret = cfg.get("client_secret", "").strip()
     
-    client_secrets_file = DATA_DIR / "client_secret.json"
-    if client_secrets_file.exists():
+    client_secrets_file = _oauth_file()
+    if client_secrets_file.is_file():
         flow = Flow.from_client_secrets_file(
             str(client_secrets_file),
             scopes=SCOPES,
             redirect_uri=redirect_uri
         )
-    elif client_id and client_secret:
+    elif not os.environ.get("STUDIO_YOUTUBE_OAUTH_FILE") and client_id and client_secret:
         client_config = {
             "web": {
                 "client_id": client_id,
@@ -162,6 +176,14 @@ def disconnect_youtube():
         "channel_thumbnail": ""
     })
 
+def verify_upload_channel(yt) -> None:
+    expected = os.environ.get("STUDIO_YOUTUBE_CHANNEL_ID", "").strip()
+    if expected:
+        items = yt.channels().list(mine=True, part="id").execute().get("items", [])
+        if [item.get("id") for item in items] != [expected]:
+            raise RuntimeError("현재 OAuth에 연결된 YouTube 채널이 지정한 업로드 채널과 다릅니다.")
+
+
 def upload_video_to_youtube(
     video_path: str,
     title: str,
@@ -178,6 +200,7 @@ def upload_video_to_youtube(
         raise FileNotFoundError(f"업로드할 동영상 파일을 찾을 수 없습니다: {video_path}")
 
     yt = get_youtube_service()
+    verify_upload_channel(yt)
     cfg = get_youtube_config()
 
     privacy_status = (privacy or cfg.get("privacy_status") or "unlisted").lower()
@@ -249,7 +272,8 @@ def upload_video_to_youtube(
         "url": video_url,
         "studio_url": studio_url,
         "title": title,
-        "privacy": privacy_status
+        "privacy": response.get("status", {}).get("privacyStatus"),
+        "requested_privacy": privacy_status,
     }
 
 

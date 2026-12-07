@@ -10,3 +10,5 @@ services:
         value: studio
       - key: STUDIO_PASSWORD
         generateValue: true
+      - key: STUDIO_YOUTUBE_CHANNEL_ID
+        value: UCjWLVwIuWtXP-XE2jqlOw_Q

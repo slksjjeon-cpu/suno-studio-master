@@ -85,6 +85,7 @@ from core.youtube_uploader import (
     save_youtube_config,
     is_youtube_authenticated,
     get_oauth_flow,
+    has_oauth_credentials,
     fetch_and_save_channel_info,
     disconnect_youtube,
     upload_video_to_youtube,
@@ -3458,6 +3459,9 @@ def _process_batch_job(batch_id: str):
                     )
                     item["youtube_url"] = yt_res.get("url")
                     item["youtube_id"] = yt_res.get("video_id")
+                    item["youtube_studio_url"] = yt_res.get("studio_url")
+                    item["youtube_privacy"] = yt_res.get("privacy")
+                    item["youtube_requested_privacy"] = yt_res.get("requested_privacy")
                     print(f"[BatchYouTubeUpload] Success: {yt_res.get('url')}")
 
                     # PURE YOUTUBE UPLOAD: If user did NOT want MP4 stored on PC, immediately delete temp MP4
@@ -3478,7 +3482,11 @@ def _process_batch_job(batch_id: str):
                 item["progress"] = 100
                 item["status"] = "completed"
                 if item.get("youtube_url"):
-                    if not export_mp3 and not export_mp4:
+                    if item["youtube_privacy"] != item["youtube_requested_privacy"]:
+                        actual = {"public": "공개", "private": "비공개", "unlisted": "일부공개"}
+                        label = actual.get(item["youtube_privacy"], "미확인")
+                        item["message"] = f"완료 (YouTube 공개 범위: {label})"
+                    elif not export_mp3 and not export_mp4:
                         item["message"] = "완료 (순수 유튜브 전송 성공 🚀)"
                     else:
                         item["message"] = "완료 (유튜브 업로드 성공 🎉)"
@@ -3796,8 +3804,7 @@ class YouTubeConfigUpdate(BaseModel):
 def get_youtube_status():
     cfg = get_youtube_config()
     is_auth = is_youtube_authenticated()
-    client_secret_file = Path(DATA_DIR) / "client_secret.json"
-    has_creds = bool((cfg.get("client_id") and cfg.get("client_secret")) or client_secret_file.exists())
+    has_creds = has_oauth_credentials()
     return {
         "ok": True,
         "authenticated": is_auth,
