@@ -36,7 +36,9 @@ def protect_studio(studio, username, password, hostname):
 
         method = scope["method"]
         if scope["path"] == "/healthz" and method in {"GET", "HEAD"}:
-            await PlainTextResponse("OK", headers=NO_CACHE)(scope, receive, send)
+            commit = os.environ.get("RENDER_GIT_COMMIT", "")
+            health_headers = {**NO_CACHE, "X-Studio-Commit": commit} if re.fullmatch(r"[0-9a-f]{40}", commit) else NO_CACHE
+            await PlainTextResponse("OK", headers=health_headers)(scope, receive, send)
             return
 
         headers = Headers(scope=scope)
@@ -97,7 +99,38 @@ def main():
     if oauth_file.is_file():
         os.environ.setdefault("STUDIO_YOUTUBE_OAUTH_FILE", str(oauth_file))
 
-    from app import app
+    from app import BatchStartRequest, app, get_batch_status, _start_batch_job
+
+    client_id = os.environ.get("STUDIO_SUNO_CLIENT_ID")
+    if client_id:
+        from core.mobile_suno import MobileSuno, mobile_routes
+        from core.youtube_uploader import (
+            TOKEN_PATH, get_youtube_config, get_youtube_service, verify_upload_channel,
+        )
+
+        def youtube_ready():
+            expected = os.environ.get("STUDIO_YOUTUBE_CHANNEL_ID")
+            return bool(expected and TOKEN_PATH.is_file()
+                        and get_youtube_config().get("channel_id") == expected)
+
+        def verify_youtube():
+            try:
+                verify_upload_channel(get_youtube_service())
+            except Exception as err:
+                raise RuntimeError("무지개 레코드의 YouTube 연결을 다시 확인해 주세요.") from err
+
+        def begin_batch(urls, authorized_audio):
+            batch = _start_batch_job(BatchStartRequest(
+                urls=urls, export_mp4=False, apply_mastering=False,
+                upload_youtube=True, youtube_privacy="unlisted", use_cooldown=False,
+            ), authorized_suno_audio=authorized_audio)
+            if not isinstance(batch, dict) or not batch.get("ok"):
+                raise RuntimeError("MP4 배치 작업을 시작할 수 없습니다.")
+            return batch["batch_id"]
+
+        mobile = MobileSuno(data, f"https://{hostname}", client_id)
+        app.include_router(mobile_routes(mobile, base / "static/mobile-suno.html",
+                                        youtube_ready, verify_youtube, begin_batch, get_batch_status))
 
     os.environ.pop("OAUTHLIB_INSECURE_TRANSPORT", None)
     uvicorn.run(service, host="0.0.0.0", port=int(os.environ.get("PORT", "10000")),

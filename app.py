@@ -3295,7 +3295,7 @@ def _process_batch_job(batch_id: str):
                     item["message"] = "Suno 원본 음원 다운로드 중..."
                     item["progress"] = 35
 
-                dl_res = download_suno_song(url)
+                dl_res = task.get("authorized_suno_audio", {}).get(url) or download_suno_song(url)
                 raw_path = dl_res.get("file_path") or dl_res.get("filepath")
                 if not raw_path and dl_res.get("filename"):
                     raw_path = str(Path(UPLOADS_DIR) / str(dl_res["filename"]))
@@ -3532,6 +3532,9 @@ def _process_batch_job(batch_id: str):
                 item["message"] = f"실패: {format_youtube_error(exc)}"
                 task["failed"] += 1
 
+    for media in task.get("authorized_suno_audio", {}).values():
+        Path(media["file_path"]).unlink(missing_ok=True)
+
     # Clean up batch directory ONLY if all YouTube uploads succeeded and no local exports were kept
     has_unuploaded_mp4 = any(it.get("youtube_error") for it in task.get("items", []))
     if not export_mp3 and not export_mp4 and not has_unuploaded_mp4 and batch_out_dir.exists():
@@ -3665,6 +3668,10 @@ def resolve_suno_playlist_api(req: SunoPlaylistResolveRequest):
 
 @app.post("/api/batch/start")
 def start_batch_job(req: BatchStartRequest):
+    return _start_batch_job(req)
+
+
+def _start_batch_job(req: BatchStartRequest, authorized_suno_audio=None):
     # Automatically expand Suno playlist URLs into individual song URLs
     valid_urls = []
     for u in req.urls:
@@ -3697,6 +3704,7 @@ def start_batch_job(req: BatchStartRequest):
     with batch_lock:
         BATCH_TASKS[batch_id] = {
             "id": batch_id,
+            "authorized_suno_audio": authorized_suno_audio or {},
             "status": "processing",
             "created_at": time.time(),
             "export_mp3": req.export_mp3,
@@ -3744,7 +3752,9 @@ def get_batch_status(batch_id: str):
             raise HTTPException(status_code=404, detail="배치 작업을 찾을 수 없습니다.")
         # Return deep copy of task
         import copy
-        return copy.deepcopy(task)
+        result = copy.deepcopy(task)
+        result.pop("authorized_suno_audio", None)
+        return result
 
 
 @app.get("/api/batch/file/{batch_id}/{filename}")

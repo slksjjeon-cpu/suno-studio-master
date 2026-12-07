@@ -20,6 +20,8 @@ scratch/
 data/*secret*
 data/*token*
 data/oauth_states.json
+data/mobile_suno.sqlite3*
+data/mobile-suno-media/
 data/hf_config.json
 
 # OS / Editor

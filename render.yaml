@@ -12,3 +12,5 @@ services:
         generateValue: true
       - key: STUDIO_YOUTUBE_CHANNEL_ID
         value: UCjWLVwIuWtXP-XE2jqlOw_Q
+      - key: STUDIO_SUNO_CLIENT_ID
+        value: dcr-Z6Drt26JFWvULtJb6aQ5QA

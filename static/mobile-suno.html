@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Suno Studio · 커버 시험</title>
+  <style>
+    :root { color-scheme: dark; background: #101318; color: #f1f2f4; font: 16px/1.55 system-ui,sans-serif; }
+    body { margin: 0; } main { max-width: 42rem; margin: auto; padding: 1.25rem; }
+    h1 { margin: .55rem 0 1rem; font-size: 1.8rem; } h2 { margin: 0 0 .75rem; font-size: 1.2rem; }
+    section, article { padding: 1rem; border: 1px solid #39424d; border-radius: .8rem; margin: 1rem 0; background: #1a2028; }
+    a { color: #aacdff; } label { display: block; margin: .8rem 0; }
+    input, textarea { display: block; box-sizing: border-box; width: 100%; border: 1px solid #667181; border-radius: .45rem; font: inherit; padding: .55rem; background: #101318; color: inherit; }
+    button { font: inherit; border: none; border-radius: .45rem; background: #a8c9ff; color: #142136; padding: .6rem .85rem; cursor: pointer; }
+    button:disabled { opacity: .55; cursor: default; } p, li { overflow-wrap: anywhere; }
+    #connection, #feedback { min-height: 1.4em; } .muted { color: #bac2cd; }
+  </style>
+  <script src="/static/mobile-suno.js" defer></script>
+</head>
+<body>
+<main>
+  <a href="/">스튜디오 홈</a>
+  <h1>커버 시험 · 1장르 2곡</h1>
+  <section aria-labelledby="connection-title">
+    <h2 id="connection-title">연결 상태</h2>
+    <p id="connection" role="status">불러오는 중</p>
+    <form method="post" action="/mobile/suno/connect"><button id="connect">Suno 연결</button></form>
+  </section>
+  <section aria-labelledby="job-title">
+    <h2 id="job-title">테스트곡 보내기</h2>
+    <form id="job-form">
+      <label>원본 Suno 곡 링크 <input name="source_url" type="url" required maxlength="500" placeholder="https://suno.com/song/…"></label>
+      <label>장르 또는 편곡 스타일 <input name="style" required minlength="2" maxlength="1000" placeholder="예: 쇼와 재즈 발라드"></label>
+      <label>이용 권한이 있는 가사 (선택) <textarea name="lyrics" maxlength="5000" rows="3"></textarea></label>
+      <p class="muted">가사를 비우면 커버에 원본 가사가 자동으로 전달되지 않습니다.</p>
+      <button type="submit" id="start" disabled>2곡 생성 및 일부공개 업로드</button>
+    </form>
+    <p id="feedback" role="status"></p>
+  </section>
+  <section aria-labelledby="results-title"><h2 id="results-title">작업 결과</h2><div id="results"></div></section>
+</main>
+</body>
+</html>
