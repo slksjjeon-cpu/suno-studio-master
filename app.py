@@ -2291,6 +2291,10 @@ async def preview_pitch_speed_endpoint(req: PreviewPitchSpeedRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+# AAC-LC stereo is compatible with mobile MP4 players.
+MP4_AUDIO_ARGS = ("-c:a", "aac", "-profile:a", "aac_low", "-ar", "48000", "-ac", "2", "-b:a", "320k")
+
+
 class ExportMp4Request(BaseModel):
     audio_url: str
     speed: float = 1.0
@@ -2421,12 +2425,10 @@ async def export_mp4_endpoint(req: ExportMp4Request):
         target_res = "640x360" if is_yt else "1280x720"
         tag_res_str = "_360p" if is_yt else "_720p"
 
-        # If audio tempo/pitch is modified, we must filter and encode at studio 320k.
-        # Otherwise, keep audio 100% original uncompressed (-c:a copy).
         if has_speed_pitch_change:
-            audio_map_args = ["-filter_complex", f"[1:a]{atempo_str}[a]", "-map", "[a]", "-c:a", "aac", "-b:a", "320k"]
+            audio_map_args = ["-filter_complex", f"[1:a:0]{atempo_str}[a]", "-map", "[a]", *MP4_AUDIO_ARGS]
         else:
-            audio_map_args = ["-map", "1:a", "-c:a", "copy"]
+            audio_map_args = ["-map", "1:a:0", *MP4_AUDIO_ARGS]
 
         if has_custom_image and os.path.exists(temp_img_path):
             cmd = [
@@ -2465,25 +2467,7 @@ async def export_mp4_endpoint(req: ExportMp4Request):
                 temp_render_mp4
             ]
 
-        res_proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
-        if res_proc.returncode != 0 and "-c:a copy" in " ".join(cmd):
-            # Fallback if muxer cannot copy audio stream
-            fallback_audio_args = ["-filter_complex", f"[1:a]{atempo_str}[a]", "-map", "[a]", "-c:a", "aac", "-b:a", "320k"] if has_speed_pitch_change else ["-map", "1:a", "-c:a", "aac", "-b:a", "320k"]
-            cmd_fallback = [c for c in cmd]
-            # Replace audio args
-            cmd_fallback = [
-                ffmpeg, "-y",
-                *(["-loop", "1", "-framerate", "2" if is_yt else "1", "-i", temp_img_path] if has_custom_image and os.path.exists(temp_img_path) else ["-f", "lavfi", "-i", f"color=c=0x0f172a:s={target_res}:r=2"]),
-                "-i", audio_path,
-                "-map", "0:v",
-                *fallback_audio_args,
-                *duration_flags,
-                "-s", target_res,
-                "-c:v", "libx264", "-tune", "stillimage", "-preset", "ultrafast",
-                "-pix_fmt", "yuv420p", "-movflags", "+faststart",
-                temp_render_mp4
-            ]
-            subprocess.run(cmd_fallback, capture_output=True, text=True, encoding="utf-8", errors="replace", check=True)
+        subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", check=True)
 
         if os.path.exists(temp_img_path):
             try: os.unlink(temp_img_path)
